@@ -20,6 +20,10 @@ build/
 /sessions/
 .streamlit/secrets.toml
 
+# Local development instructions and planning
+/AGENTS.md
+/DeepDebug_planning.md
+
 # Editor and machine state
 .idea/
 .vscode/

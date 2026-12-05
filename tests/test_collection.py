@@ -73,6 +73,25 @@ def test_project_and_gold_roots_are_rejected(root: Path) -> None:
         AuthorizedRoot(root)
 
 
+def test_source_checkout_without_local_planning_still_rejects_ancestors(tmp_path, monkeypatch):
+    from deepdebug.security import paths
+
+    checkout = tmp_path / "checkout"
+    module = checkout / "src/deepdebug/security/paths.py"
+    module.parent.mkdir(parents=True)
+    module.touch()
+    (checkout / "pyproject.toml").write_text('[project]\nname = "deepdebug-agent"\n')
+    monkeypatch.setattr(paths, "__file__", str(module))
+    for root in (checkout, tmp_path):
+        with pytest.raises(MaterialError, match="不能授权整个项目"):
+            AuthorizedRoot(root)
+    materials = checkout / "materials"
+    materials.mkdir()
+    (materials / "log.txt").write_text("ValueError: example")
+    with AuthorizedRoot(materials) as authorized:
+        assert authorized.read("log.txt") == b"ValueError: example"
+
+
 def test_gold_cannot_be_reached_from_benchmark_root() -> None:
     with AuthorizedRoot(ROOT / "benchmark") as authorized, pytest.raises(MaterialError):
         authorized.read("gold/dev/dep_001.json")

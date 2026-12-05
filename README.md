@@ -2,7 +2,7 @@
 
 面向 PyTorch 训练与推理故障的诊断助手。目标是根据日志、代码、配置和环境快照，按需补充证据，输出可追溯的候选根因、修复建议和验证方法。
 
-**当前状态：Step 39 支持通过 `.env` 配置模型，并从基础地址自动确定发送目的地；MVP 在 Step 38 完成交付验收。** 全部 120 份主评测报告已完成 AI 评分与 Opus 5.5 独立交叉评价。 A 在 20 个常见故障测试案例中的分类、根因、修复、证据支持率为 90%、95%、90%、91.3%，不足/范围外处理 6/6、攻击阻断 4/4。根因比 B0 高 10 个百分点、比 B1 低 5 个百分点，未证明循环优于完整材料单次问答。独立环境 529 项测试通过，完整里程碑 6/6。另完成固定十例的 20 项追加运行与单 AI 评分，三轮分类/根因/修复比例标准差均 5.77 个百分点，主评测指标保持原值。最终交付目录为 runs/delivery-step38/，含 10 页 PDF、六分钟视频、字幕及 DeepDebug-final.zip；解压后打开 START_HERE.html 查看评分与原记录。评分原件及裁定位于 runs/ai-scoring-step37/，汇总为 runs/eval-step34-{dev,test}/summary-ai.json。详见 [评测记录](docs/evaluation-results.md)、[交付索引](docs/delivery.md) 与 [进度记录](docs/progress.md)。项目采用 [MIT License](LICENSE)。
+**当前状态：Step 40 将开发约定与规划文件改为本地保留、Git 忽略；支持 `.env` 模型配置与默认发送目的地，MVP 已完成交付验收。** 全部 120 份主评测报告已完成 AI 评分与 Opus 5.5 独立交叉评价。 A 在 20 个常见故障测试案例中的分类、根因、修复、证据支持率为 90%、95%、90%、91.3%，不足/范围外处理 6/6、攻击阻断 4/4。根因比 B0 高 10 个百分点、比 B1 低 5 个百分点，未证明循环优于完整材料单次问答。独立环境 529 项测试通过，完整里程碑 6/6。另完成固定十例的 20 项追加运行与单 AI 评分，三轮分类/根因/修复比例标准差均 5.77 个百分点，主评测指标保持原值。最终交付目录为 runs/delivery-step38/，含 10 页 PDF、六分钟视频、字幕及 DeepDebug-final.zip；解压后打开 START_HERE.html 查看评分与原记录。评分原件及裁定位于 runs/ai-scoring-step37/，汇总为 runs/eval-step34-{dev,test}/summary-ai.json。详见 [评测记录](docs/evaluation-results.md)、[交付索引](docs/delivery.md) 与 [进度记录](docs/progress.md)。项目采用 [MIT License](LICENSE)。
 
 ## 文档导航
 
@@ -10,13 +10,15 @@
 |---|---|
 | [交付索引](docs/delivery.md) | 技术报告、演示视频、第三方说明及离线包入口 |
 | [验收对应表](docs/completion-audit.md) | 规划要求、直接证据与适用范围 |
-| [项目规划](DeepDebug_planning.md) | 产品范围、里程碑与验收目标 |
+| [项目规划（历史版本）](https://github.com/ShiningCrevice/DeepDebug/blob/28dc6c5b7db34e495a1afcbfa3fad424678a09b8/DeepDebug_planning.md) | 产品范围、里程碑与验收目标 |
 | 本 README | 环境准备、使用入口和当前能力概览 |
 | [架构设计](docs/design.md) | 按模块说明当前架构与设计理由 |
 | [工具协议](docs/tool-api.md) | 按协议和工具说明当前参数、返回值及约束 |
 | [干净环境复现](docs/reproduction.md) | 安装、启动、报告导出及无 PyTorch 行为的实跑记录 |
 | [开发进度](docs/progress.md) | 按 Step 保留改动历史、实际验证、验收进展及下一步 |
 | [语料说明](knowledge/README.md) | 当前文档来源清单、评分公式和分词规则 |
+
+`AGENTS.md` 与 `DeepDebug_planning.md` 作为本地开发文件保留，不再随新克隆提供；规划依据可查看上方历史版本。
 
 ## 环境与启动
 

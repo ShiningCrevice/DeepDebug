@@ -1,6 +1,6 @@
 # 当前架构与设计决策
 
-本文按模块说明当前架构及设计理由。接口参数、返回值和约束见 [工具协议](tool-api.md)；逐步改动、验证结果和下一步任务见 [开发进度](progress.md)。产品范围与验收目标以 [项目规划](../DeepDebug_planning.md) 为准。
+本文按模块说明当前架构及设计理由。接口参数、返回值和约束见 [工具协议](tool-api.md)；逐步改动、验证结果和下一步任务见 [开发进度](progress.md)。产品范围与验收目标以 [项目规划（历史版本）](https://github.com/ShiningCrevice/DeepDebug/blob/28dc6c5b7db34e495a1afcbfa3fad424678a09b8/DeepDebug_planning.md) 为准。
 
 ## 基础工程与依赖
 

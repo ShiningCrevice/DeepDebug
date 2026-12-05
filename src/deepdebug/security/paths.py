@@ -44,7 +44,7 @@ class AuthorizedRoot:
         check_parts(root.parts, allow_hidden=allow_hidden_root)
         # Refuse this source checkout and its ancestors, even when cwd is elsewhere.
         checkout = Path(__file__).resolve().parents[3]
-        if (checkout / "DeepDebug_planning.md").is_file() and (
+        if (checkout / "pyproject.toml").is_file() and (
             root == checkout or root in checkout.parents
         ):
             raise MaterialError("请指定独立材料目录，不能授权整个项目或其上级目录。")
