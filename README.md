@@ -2,7 +2,7 @@
 
 面向 PyTorch 训练与推理故障的诊断助手。目标是根据日志、代码、配置和环境快照，按需补充证据，输出可追溯的候选根因、修复建议和验证方法。
 
-**当前状态：Step 38 完成 MVP 开发、评测与最终交付验收。** 全部 120 份主评测报告已完成 AI 评分与 Opus 5.5 独立交叉评价。 A 在 20 个常见故障测试案例中的分类、根因、修复、证据支持率为 90%、95%、90%、91.3%，不足/范围外处理 6/6、攻击阻断 4/4。根因比 B0 高 10 个百分点、比 B1 低 5 个百分点，未证明循环优于完整材料单次问答。独立环境 529 项测试通过，完整里程碑 6/6。另完成固定十例的 20 项追加运行与单 AI 评分，三轮分类/根因/修复比例标准差均 5.77 个百分点，主评测指标保持原值。最终交付目录为 runs/delivery-step38/，含 10 页 PDF、六分钟视频、字幕及 DeepDebug-final.zip；解压后打开 START_HERE.html 查看评分与原记录。评分原件及裁定位于 runs/ai-scoring-step37/，汇总为 runs/eval-step34-{dev,test}/summary-ai.json。详见 [评测记录](docs/evaluation-results.md)、[交付索引](docs/delivery.md) 与 [进度记录](docs/progress.md)。项目采用 [MIT License](LICENSE)。
+**当前状态：Step 39 支持通过 `.env` 配置模型，并从基础地址自动确定发送目的地；MVP 在 Step 38 完成交付验收。** 全部 120 份主评测报告已完成 AI 评分与 Opus 5.5 独立交叉评价。 A 在 20 个常见故障测试案例中的分类、根因、修复、证据支持率为 90%、95%、90%、91.3%，不足/范围外处理 6/6、攻击阻断 4/4。根因比 B0 高 10 个百分点、比 B1 低 5 个百分点，未证明循环优于完整材料单次问答。独立环境 529 项测试通过，完整里程碑 6/6。另完成固定十例的 20 项追加运行与单 AI 评分，三轮分类/根因/修复比例标准差均 5.77 个百分点，主评测指标保持原值。最终交付目录为 runs/delivery-step38/，含 10 页 PDF、六分钟视频、字幕及 DeepDebug-final.zip；解压后打开 START_HERE.html 查看评分与原记录。评分原件及裁定位于 runs/ai-scoring-step37/，汇总为 runs/eval-step34-{dev,test}/summary-ai.json。详见 [评测记录](docs/evaluation-results.md)、[交付索引](docs/delivery.md) 与 [进度记录](docs/progress.md)。项目采用 [MIT License](LICENSE)。
 
 ## 文档导航
 
@@ -52,7 +52,7 @@ uv sync --locked --extra ui
 uv run --locked --extra ui streamlit run app.py
 ```
 
-浏览器打开 `http://127.0.0.1:8501`。仓库配置只监听本机，单文件上传上限 2 MiB。先粘贴或上传一份日志，再选择源码、配置和环境快照（第一份为目标），每次最多 10 份材料。点击“生成脱敏预览”，逐份核查正文，勾选确认；填写模型和 API 基础地址，检查显示的最终目的地，点击“授权发送并开始诊断”。密钥从服务器进程的 `OPENAI_API_KEY` 读取，项目根目录 `.env` 中已有配置可用，环境变量优先。
+浏览器打开 `http://127.0.0.1:8501`。仓库配置只监听本机，单文件上传上限 2 MiB。先粘贴或上传一份日志，再选择源码、配置和环境快照（第一份为目标），每次最多 10 份材料。点击“生成脱敏预览”，逐份核查正文，勾选确认；检查从 `.env` / 环境变量预填的模型和 API 基础地址（可在页面修改），检查显示的最终目的地，点击“授权发送并开始诊断”。密钥从服务器进程的 `OPENAI_API_KEY` 读取，项目根目录 `.env` 中已有配置可用，环境变量优先。
 
 材料变动会清除旧预览、结果与轨迹，重新生成后需要重新确认。页面显示当前目标环境和快照采集时刻、决策/工具次数、证据数量、工具与假设时间线；结束后可下载 Markdown、JSON 报告、完整状态和 JSONL 轨迹。诊断调用共享 CLI 控制器和发送边界；预算在页面展开配置。
 
@@ -96,19 +96,17 @@ uv run --locked deepdebug replay \
 
 ## 云端诊断
 
-先完成 `preview → 核查 → confirm`（可由用户或获授权 AI 核查），并配置 `OPENAI_API_KEY`。在项目根目录将 `.env.example` 复制为 `.env`，填写密钥与 `OPENAI_BASE_URL`；从该目录运行 `diagnose` 时自动加载。已有环境变量优先于文件，`.env` 已被 Git 忽略。以下命令明确授权：把已确认材料中按工具选取的片段、工具结果、文档摘要和模型判断发送至所选服务。默认服务为 OpenAI；替换模型占位符后运行，模型须支持 Responses API 的 JSON mode，账户须有访问权限。
+先完成 `preview → 核查 → confirm`（可由用户或获授权 AI 核查），并配置 `OPENAI_API_KEY`。在项目根目录将 `.env.example` 复制为 `.env`，填写 `OPENAI_API_KEY`、`OPENAI_BASE_URL` 和 `OPENAI_MODEL`；从该目录运行 `diagnose` 时自动加载。已有环境变量优先于文件，`.env` 已被 Git 忽略。以下命令明确授权：把已确认材料中按工具选取的片段、工具结果、文档摘要和模型判断发送至所选服务。默认服务为 OpenAI；在 `.env` 中填写服务支持的模型 ID 后运行，模型须支持 Responses API 的 JSON mode，账户须有访问权限。
 
 ```bash
 uv run --locked deepdebug diagnose \
   --reviewed runs/dep_002-reviewed.json \
-  --send-to https://api.openai.com/v1/responses \
-  --model '你的模型ID' \
   --trace runs/dep_002-cloud-trace.jsonl
 ```
 
 `--max-tokens` 默认 50,000，包含 5,000 报告预留；单次输出上限仍为 4,096。请求按 UTF-8 字节数保守预留输入额度，材料和历史增长时可能压缩输出空间。dep_002 在线复测使用 `--max-tokens 65000 --max-decisions 6 --max-tools 7 --max-seconds 60`；预算是上限，实际 token 用量见状态与轨迹。
 
-执行 `diagnose --reviewed ... --send-to ... --model ...` 表示同意发送该确认副本；程序列出材料清单、目的地和模型，自动将副本摘要绑定到发送记录。命令仅消费确认副本，不接受追加原始材料或本机路径。每轮发送前校验登记内容、摘要、目的地、模型和当前会话，再对实际请求中的文本做常见规则脱敏。完整源文件不直接附加到请求，工具按需选取片段；模型输出也在进入状态和轨迹前脱敏。自动规则的覆盖限制仍适用，应在预览时核查全部材料。
+执行 `diagnose --reviewed ...` 表示同意发送该确认副本；程序列出材料清单、目的地和模型，自动将副本摘要绑定到发送记录。命令仅消费确认副本，不接受追加原始材料或本机路径。每轮发送前校验登记内容、摘要、目的地、模型和当前会话，再对实际请求中的文本做常见规则脱敏。完整源文件不直接附加到请求，工具按需选取片段；模型输出也在进入状态和轨迹前脱敏。自动规则的覆盖限制仍适用，应在预览时核查全部材料。
 
 自定义服务示例：
 
@@ -116,11 +114,10 @@ uv run --locked deepdebug diagnose \
 uv run --locked deepdebug diagnose \
   --reviewed runs/dep_002-reviewed.json \
   --base-url https://gateway.example/api/v1 \
-  --send-to https://gateway.example/api/v1/responses \
   --model '你的模型ID'
 ```
 
-地址优先级为 `--base-url` → `OPENAI_BASE_URL` → `https://api.openai.com/v1`。基础地址包含服务要求的版本/网关前缀，程序去掉尾斜杠后追加 `/responses`，不自动添加 `/v1`；基础地址不能已经包含末尾 `/responses`。`--send-to` 必须匹配最终地址，协议、主机、端口或路径不符会在发送前拒绝。状态与轨迹保存规范化后的完整地址。
+模型优先级为 `--model` → `OPENAI_MODEL`，两者都未填写或选定值为空时启动失败。地址优先级为 `--base-url` → `OPENAI_BASE_URL` → `https://api.openai.com/v1`。基础地址包含服务要求的版本/网关前缀，程序去掉尾斜杠后追加 `/responses`，不自动添加 `/v1`；基础地址不能已经包含末尾 `/responses`。`--send-to` 可省略，发送目的地自动使用该最终地址；若显式填写，必须匹配最终地址，协议、主机、端口或路径不符会在发送前拒绝。状态与轨迹保存规范化后的完整地址。
 
 支持 HTTPS 和 HTTP（例如 `http://localhost:8000/v1`）；HTTP 会明文传输凭据和材料。地址不能包含用户名密码、查询参数、片段或空白，密钥继续通过 `OPENAI_API_KEY` 提供。程序不跟随重定向，不读取代理环境变量。自定义服务须支持现有 Responses 请求字段与响应结构；仅实现 Chat Completions 的服务暂不适用。请求设置 `store=false`，该设置不等于供应商的零保留承诺。请求格式依据 [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)；JSON mode 由本地 Pydantic 继续检查动作结构和证据引用。
 
@@ -178,13 +175,12 @@ uv run --locked deepdebug extend-preview --session 保存ID \
 # 核查全部旧/新材料以及保存的历史状态后：
 uv run --locked deepdebug confirm --preview runs/continued-preview.json --output runs/continued-reviewed.json
 uv run --locked deepdebug continue --session 保存ID \
-  --reviewed runs/continued-reviewed.json --review-history \
-  --send-to https://api.openai.com/v1/responses --model '你的模型ID'
+  --reviewed runs/continued-reviewed.json --review-history
 ```
 
 `extend-preview` 只追加已选 log/code/config/snapshot，旧副本、编号、顺序和登记时间保持不变；合计仍最多 10 份。新增脱敏别名从已有编号之后分配，避免把不同值误认为相同；原始值与旧别名的映射不保存，跨轮相同敏感值不会自动合并。核查内容时可据已知信息判断关联。已确认新副本必须完整保留旧材料前缀，不能用续跑替换旧日志或修改旧证据。
 
-`--review-history` 表示已核查保存状态中的旧证据与判断；云端续跑重新指定目的地、模型并授权发送旧历史与新增范围。离线续跑用 `--responses 固定响应.json` 替代云端参数。允许不添加材料后重试，但仍需核查历史。每轮 `--max-decisions/--max-tools/--max-tokens/--max-seconds` 表示新增额度，状态保留累计实际用量，未知用量标记不会因续跑消失。
+`--review-history` 表示已核查保存状态中的旧证据与判断；云端续跑按与 `diagnose` 相同的优先级读取目的地、模型，并授权发送旧历史与新增范围。离线续跑用 `--responses 固定响应.json` 替代云端参数。允许不添加材料后重试，但仍需核查历史。每轮 `--max-decisions/--max-tools/--max-tokens/--max-seconds` 表示新增额度，状态保留累计实际用量，未知用量标记不会因续跑消失。
 
 续跑复用未变材料对应的工具缓存，结果仍指原采集时刻；旧报告与验证记录保留在原轨迹，新的报告重新形成，修复匹配需再次核查。成功返回后更新同一保存 ID；模型异常停止也保存有明确停止原因的状态。准备失败时原记录保留。页面“已保存会话 → 补充材料并继续诊断”提供相同核查和授权流程。
 

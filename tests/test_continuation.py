@@ -202,11 +202,13 @@ def test_cloud_continuation_binds_new_scope_and_sends_history(saved, monkeypatch
     assert len(requests) == 1
 
 
-def test_cli_append_confirm_continue(saved, tmp_path, capsys):
+def test_cli_append_confirm_continue(saved, tmp_path, capsys, monkeypatch):
     from deepdebug.cli import main
     from deepdebug.security.review import load_review, save_review
     from deepdebug.sessions import SessionStore
 
+    monkeypatch.setenv("OPENAI_MODEL", "cloud-model-must-not-be-used")
+    monkeypatch.setenv("OPENAI_BASE_URL", "invalid-cloud-url-must-not-be-used")
     store = SessionStore(tmp_path / "sessions")
     key = store.save(saved)
     additions = tmp_path / "additions"

@@ -55,7 +55,7 @@ CLI 只负责交互，流程组织与工具实现分别维护。工具返回事�
 
 `replay --reviewed` 将确认副本装入独立材料登记表，状态材料标记为 reviewed，并记录 `material_review_sha256`。工具、证据、模型请求中的材料和轨迹都从该表生成；原文件修改、删除不改变当前运行。证据位置指向脱敏副本。已确认回放不接受追加原始材料或本机路径，因为这些观察尚未进入确认范围。
 
-摘要用于本地内容一致性检查，不承担签名或用户身份认证。`confirm` 命令表示已核查副本，`diagnose --send-to` 表示同意外发；两者显示材料清单，诊断还显示目的地和模型。程序自动校验副本摘要，并将它与目的地、模型共同写入 `CloudConsent`，随状态和轨迹保存。本地单用户可编辑文件，确认记录不作为跨用户的安全凭据。
+摘要用于本地内容一致性检查，不承担签名或用户身份认证。`confirm` 命令表示已核查副本，`diagnose --reviewed ...` 表示向命令行或环境配置选定的服务同意外发；两者显示材料清单，诊断还显示目的地和模型。程序自动校验副本摘要，并将它与目的地、模型共同写入 `CloudConsent`，随状态和轨迹保存。本地单用户可编辑文件，确认记录不作为跨用户的安全凭据。
 
 `OutboundBoundary` 绑定确认副本和当前 `ToolDispatcher`，每轮比较登记文本、元数据、会话状态、证据登记表和可用环境，拒绝额外材料及本机路径。云端客户端只能配合这个 dispatcher 使用。发送内容包含目标快照的环境标识、解释器和采集时间，以及当前工具已观察到的片段和判断，完整源文件不附加到请求；对序列化请求中的文本再次脱敏，API key 作为额外已知敏感值屏蔽。预览占位符在重复脱敏时保持稳定；模型返回文本在进入状态与轨迹前执行同一规则。原始证据仍指向确认副本，再次脱敏只改变外发副本。
 
@@ -107,7 +107,7 @@ GPU 查询保留快照采样时间；路径检查标记为运行命令主机的 
 
 `ReplayModelClient` 的响应由人工 JSON 文件提供，token 为文件声明的模拟用量。`--root` 使用原文，`--reviewed` 使用确认副本。`examples/dep_002_replay.json` 演示配置与快照使候选原因从缺包细化到解释器不一致；固定答案只用于演示与控制器回归，不用于衡量模型诊断能力。
 
-CLI 使用 python-dotenv 加载当前工作目录的 `.env`，保留已有环境变量；不向父目录搜索配置。CLI 按 `--base-url`、`OPENAI_BASE_URL`、`https://api.openai.com/v1` 的优先级选择基础地址，保留版本/网关前缀，去掉尾斜杠后追加 `/responses`。`security/destination.py` 统一规范化 URL，支持 HTTP/HTTPS，拒绝内嵌凭据、查询参数、片段和空白；CloudConsent 在状态边界复用同一校验。启动前将最终地址与显式 `--send-to` 比较，匹配后才建立会话。客户端只使用确认记录中的地址，后续环境变量变化不改变目的地。
+CLI 使用 python-dotenv 加载当前工作目录的 `.env`，保留已有环境变量；不向父目录搜索配置。CLI 按 `--base-url`、`OPENAI_BASE_URL`、`https://api.openai.com/v1` 的优先级选择基础地址，保留版本/网关前缀，去掉尾斜杠后追加 `/responses`。`security/destination.py` 统一规范化 URL，支持 HTTP/HTTPS，拒绝内嵌凭据、查询参数、片段和空白；CloudConsent 在状态边界复用同一校验。CLI 的 `diagnose` 与云端 `continue` 按 `--model`、`OPENAI_MODEL` 的优先级选择模型，缺失或空白时拒绝启动；界面以 `OPENAI_MODEL` 预填可编辑模型字段。省略 `--send-to` 时使用最终地址；显式填写时在启动前比较，匹配后才建立会话。离线 `continue --responses` 保持离线。客户端只使用确认记录中的地址，后续环境变量变化不改变目的地。
 
 `OpenAIResponsesClient` 只从 `OPENAI_API_KEY` 读取凭据，关闭代理环境变量、重定向和隐式重试。HTTP 用于显式选择的服务，会明文传输凭据与材料。自定义地址复用 Responses 协议，服务须支持现有请求字段和返回结构；Chat Completions 适配尚未实现。采用 Responses JSON mode，在用户正文固定加入 `output_format: JSON`，并将现有完整决策 Schema 放入用户数据，并由 Pydantic 验证结果；避免把包含判别联合的本地协议改成供应商的 Schema 子集。`store=false` 控制响应存储选项，不代表供应商零保留。接口依据见 [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) 与 [JSON mode 说明](https://developers.openai.com/api/docs/guides/structured-outputs)。
 

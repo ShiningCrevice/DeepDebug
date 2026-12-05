@@ -50,6 +50,18 @@ def button(at, label):
     return next(b for b in at.button if b.label == label)
 
 
+def test_ui_model_defaults_from_environment_and_can_be_edited(monkeypatch):
+    monkeypatch.setenv("OPENAI_MODEL", "environment-model")
+    at = app()
+    at.text_area[0].set_value("ValueError: example").run()
+    button(at, "生成脱敏预览").click().run()
+    field = next(item for item in at.text_input if item.label == "模型 ID")
+    assert field.value == "environment-model"
+    field.set_value("chosen-model").run()
+    assert next(item for item in at.text_input if item.label == "模型 ID").value == "chosen-model"
+    assert not at.exception
+
+
 def test_demo_runs_real_tools_and_downloads_report():
     at = app()
     at.radio[0].set_value("离线预置演示").run()

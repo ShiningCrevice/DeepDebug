@@ -49,6 +49,27 @@ def _show_materials(review: MaterialReview) -> None:
         )
 
 
+def _cloud_consent(review: MaterialReview, args: argparse.Namespace) -> CloudConsent:
+    load_dotenv(Path.cwd() / ".env", override=False)
+    endpoint = responses_endpoint(
+        args.base_url
+        if args.base_url is not None
+        else os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL)
+    )
+    model = args.model if args.model is not None else os.environ.get("OPENAI_MODEL", "")
+    if not model.strip():
+        raise ValueError("请通过 --model 或 OPENAI_MODEL 设置模型。")
+    consent = CloudConsent(
+        material_review_sha256=review.sha256,
+        endpoint=args.send_to if args.send_to is not None else endpoint,
+        model=model,
+        confirmed_at=datetime.now(timezone.utc),
+    )
+    if consent.endpoint != endpoint:
+        raise ValueError("--send-to 必须与 base_url 后追加 /responses 的地址一致。")
+    return consent
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse commands and emit local JSON, including offline model-response replay."""
     parser = argparse.ArgumentParser(
@@ -103,11 +124,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     resume.add_argument(
         "--review-history", action="store_true", help="确认已核查保存状态中的历史证据与判断"
     )
-    resume_model = resume.add_mutually_exclusive_group(required=True)
+    resume_model = resume.add_mutually_exclusive_group()
     resume_model.add_argument("--responses", type=Path, help="离线固定响应")
-    resume_model.add_argument("--model", help="授权使用的云端模型")
-    resume.add_argument("--send-to")
-    resume.add_argument("--base-url")
+    resume_model.add_argument("--model", help="授权使用的云端模型，默认读取 OPENAI_MODEL")
+    resume.add_argument("--send-to", help="可选校验目的地，须匹配基础地址追加 /responses")
+    resume.add_argument("--base-url", help="API 基础地址，默认读取 OPENAI_BASE_URL")
     resume.add_argument("--max-decisions", type=int, default=6)
     resume.add_argument("--max-tools", type=int, default=8)
     resume.add_argument("--max-tokens", type=int, default=50000)
@@ -124,15 +145,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     confirm.add_argument("--output", type=Path, required=True, help="新建已确认材料文件")
     diagnosis = commands.add_parser("diagnose", help="授权已核查材料发送至指定模型并诊断")
     diagnosis.add_argument("--reviewed", type=Path, required=True)
-    diagnosis.add_argument("--model", required=True, help="支持 Responses JSON mode 的模型 ID")
+    diagnosis.add_argument(
+        "--model", help="支持 Responses JSON mode 的模型 ID，默认读取 OPENAI_MODEL"
+    )
     diagnosis.add_argument(
         "--base-url",
         help="API 基础地址（含版本前缀）；优先于 OPENAI_BASE_URL，默认 https://api.openai.com/v1",
     )
     diagnosis.add_argument(
         "--send-to",
-        required=True,
-        help="确认材料片段、工具结果及判断发送至此完整地址；须匹配 base_url + /responses",
+        help="可选校验目的地；省略时使用 base_url + /responses，填写时须匹配该地址",
     )
     diagnosis.add_argument("--trace", type=Path)
     diagnosis.add_argument("--max-decisions", type=int, default=6)
@@ -208,24 +230,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 review = load_review(args.reviewed)
                 consent = None
                 model = load_replay(args.responses) if args.responses else None
-                if args.model:
-                    load_dotenv(Path.cwd() / ".env", override=False)
-                    endpoint = responses_endpoint(
-                        args.base_url
-                        if args.base_url is not None
-                        else os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL)
-                    )
-                    consent = CloudConsent(
-                        material_review_sha256=review.sha256,
-                        endpoint=args.send_to,
-                        model=args.model,
-                        confirmed_at=datetime.now(timezone.utc),
-                    )
-                    if consent.endpoint != endpoint:
-                        raise ValueError("发送目的地不匹配。")
+                if args.responses is None:
+                    consent = _cloud_consent(review, args)
                     _show_materials(review)
                     print(
-                        f"发送至：{consent.endpoint}；包括已核查的历史证据与判断。", file=sys.stderr
+                        f"发送至：{consent.endpoint}；模型：{consent.model}；"
+                        "包括已核查的历史证据与判断。",
+                        file=sys.stderr,
                     )
                 allowance = Budget(
                     max_decision_calls=args.max_decisions,
@@ -250,7 +261,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
         except (OSError, ValueError, KeyError, RecursionError):
             print(
-                "续跑准备失败：检查保存会话、确认材料、历史核查、目的地与新增预算。",
+                "续跑准备失败：检查保存会话、确认材料、历史核查、目的地、"
+                "--model/OPENAI_MODEL 与新增预算。",
                 file=sys.stderr,
             )
             return 2
@@ -370,28 +382,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "preview":
             print(
                 "请核查全部 text 及材料范围；自动脱敏可能遗漏。"
-                "confirm 仅确认本地副本；diagnose 需另行指定外发目的地和模型。",
+                "confirm 仅确认本地副本；diagnose 使用命令行或环境配置的目的地和模型授权外发。",
                 file=sys.stderr,
             )
         return 0
     if args.command == "diagnose":
         try:
-            load_dotenv(Path.cwd() / ".env", override=False)
             review = load_review(args.reviewed)
-            consent = CloudConsent(
-                material_review_sha256=review.sha256,
-                endpoint=args.send_to,
-                model=args.model,
-                confirmed_at=datetime.now(timezone.utc),
-            )
-            base_url = (
-                args.base_url
-                if args.base_url is not None
-                else os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL)
-            )
-            if consent.endpoint != responses_endpoint(base_url):
-                print("--send-to 必须与 base_url 后追加 /responses 的地址一致。", file=sys.stderr)
-                return 2
+            consent = _cloud_consent(review, args)
             _show_materials(review)
             print(f"发送至：{consent.endpoint}；模型：{consent.model}", file=sys.stderr)
             budget = Budget(
@@ -407,7 +405,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 state = diagnose(review, consent, budget=budget, trace_stream=stream)
         except (OSError, ValueError, MaterialError):
             print(
-                "诊断启动失败：检查材料、摘要、base_url、--send-to、模型、密钥、预算与轨迹路径。",
+                "诊断启动失败：检查材料、摘要、base_url、--send-to、"
+                "--model/OPENAI_MODEL、密钥、预算与轨迹路径。",
                 file=sys.stderr,
             )
             return 2

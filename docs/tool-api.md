@@ -76,11 +76,11 @@
 
 ### 云端发送协议
 
-`diagnose(review, consent, budget=None, trace_stream=None) → DiagnosisState`：从 confirmed 副本创建新会话，记录 `material_review_sha256` 和 `cloud_consent`，首轮解析日志后进入同一控制循环。CLI 必填 `--reviewed/--send-to/--model`，命令本身表示同意发送选定副本；程序显示材料清单、目的地及模型，从副本自动取得摘要写入 CloudConsent；无原始材料或路径参数。CLI 在启动诊断时加载当前工作目录的 `.env`，已有环境变量优先；密钥从 `OPENAI_API_KEY` 读取。库调用方自行配置环境变量。
+`diagnose(review, consent, budget=None, trace_stream=None) → DiagnosisState`：从 confirmed 副本创建新会话，记录 `material_review_sha256` 和 `cloud_consent`，首轮解析日志后进入同一控制循环。CLI 必填 `--reviewed`；模型从 `--model` 或 `OPENAI_MODEL` 读取（命令行优先），缺失或空白时拒绝启动；`--send-to` 可省略，命令本身表示同意发送选定副本；程序显示材料清单、目的地及模型，从副本自动取得摘要写入 CloudConsent；无原始材料或路径参数。CLI 在启动诊断时加载当前工作目录的 `.env`，已有环境变量优先；密钥从 `OPENAI_API_KEY` 读取。库调用方自行配置环境变量。
 
 `CloudConsent` 的 `material_review_sha256` 必须与状态和副本一致；`endpoint` 为规范化后的 HTTP/HTTPS 完整地址，路径以 `/responses` 结尾，不含凭据、查询参数、片段或空白；`model` 为 1～128 位 ASCII 模型标识；`confirmed_at` 必须带时区；`scope` 固定为 `reviewed-evidence-tools-judgments-v1`。确认覆盖所选材料的工具片段、工具结果、固定文档摘要及模型判断；不是对未来任意材料的授权。
 
-CLI 新增可选 `--base-url`，优先于环境变量 `OPENAI_BASE_URL`，两者都未设置时使用 `https://api.openai.com/v1`。`responses_endpoint(base_url)` 保留基础地址的路径前缀，去尾斜杠后追加 `/responses`，不自动添加 `/v1`；误传完整 Responses 地址会拒绝。`--send-to` 经同一规范化后必须等于计算结果，不匹配返回 2，尚未创建轨迹或请求模型。自定义服务仍使用 Responses 协议，不自动切换到 Chat Completions。库调用方直接在 CloudConsent 中提供完整目的地；适配器不重新读取地址环境变量。
+CLI 新增可选 `--base-url`，优先于环境变量 `OPENAI_BASE_URL`，两者都未设置时使用 `https://api.openai.com/v1`。`responses_endpoint(base_url)` 保留基础地址的路径前缀，去尾斜杠后追加 `/responses`，不自动添加 `/v1`；误传完整 Responses 地址会拒绝。省略 `--send-to` 时直接使用计算结果；显式提供 `--send-to` 时，经同一规范化后必须等于计算结果，不匹配返回 2，尚未创建轨迹或请求模型。自定义服务仍使用 Responses 协议，不自动切换到 Chat Completions。云端 `continue` 使用同样的模型与地址解析规则，`--responses` 仍选择离线续跑。库调用方直接在 CloudConsent 中提供完整目的地；适配器不重新读取地址环境变量。
 
 `OutboundBoundary` 每轮核验固定登记内容、当前宿主状态及证据、环境映射、指令、Schema 和剩余额度；拒绝新增路径、材料、替换会话或改目的地/模型。实际请求不带完整源文件、报告、授权记录和本地预算对象，保留材料目录、目标环境身份、证据、工具历史和假设。序列化文本再次脱敏，模型响应也在入库前脱敏；证据行号及 JSON Pointer 仍以确认副本为准。
 

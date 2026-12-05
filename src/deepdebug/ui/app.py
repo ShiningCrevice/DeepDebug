@@ -144,7 +144,9 @@ def _cloud_options(prefix: str):
         value=os.environ.get("OPENAI_BASE_URL", DEFAULT_BASE_URL),
         key=f"{prefix}_base",
     )
-    model = st.text_input("模型 ID", key=f"{prefix}_model")
+    model = st.text_input(
+        "模型 ID", value=os.environ.get("OPENAI_MODEL", ""), key=f"{prefix}_model"
+    )
     try:
         endpoint = responses_endpoint(base_url)
         st.text(f"发送目的地：{endpoint}")

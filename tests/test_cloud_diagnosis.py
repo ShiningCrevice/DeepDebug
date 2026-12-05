@@ -62,6 +62,7 @@ def reviewed(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
     (tmp_path / "log.txt").write_text(
         "API_KEY='private-material-secret'\n"
         '  File "/home/alice/train.py", line 3, in <module>\n'
@@ -503,7 +504,7 @@ def test_invalid_decision_repair_uses_same_authorized_boundary(reviewed, http):
     assert second["correction"]
 
 
-def test_cli_requires_external_consent_and_reports_full_state(reviewed, tmp_path, http, capsys):
+def test_cli_infers_destination_and_reports_full_state(reviewed, tmp_path, http, capsys):
     path = tmp_path / "reviewed.json"
     trace = tmp_path / "trace.jsonl"
     save_review(path, reviewed)
@@ -515,11 +516,7 @@ def test_cli_requires_external_consent_and_reports_full_state(reviewed, tmp_path
         "test-model",
     ]
     requests = http(lambda _: httpx.Response(200, json=response()))
-    with pytest.raises(SystemExit):
-        main(args)
-    assert not requests
-    capsys.readouterr()
-    assert main([*args, "--send-to", ENDPOINT, "--trace", str(trace)]) == 0
+    assert main([*args, "--trace", str(trace)]) == 0
     output = capsys.readouterr()
     state = DiagnosisState.model_validate_json(output.out)
     assert "材料范围" in output.err and ENDPOINT in output.err
@@ -542,6 +539,7 @@ def test_remote_client_cannot_be_reused_for_another_dispatcher(reviewed):
         Controller(other, client)
 
 
+@pytest.mark.parametrize("explicit_send_to", [False, True])
 @pytest.mark.parametrize(
     "base_url,env_url,send_to,expected",
     [
@@ -591,7 +589,16 @@ def test_remote_client_cannot_be_reused_for_another_dispatcher(reviewed):
     ],
 )
 def test_cli_custom_base_url_routing_and_consent(
-    reviewed, tmp_path, monkeypatch, http, capsys, base_url, env_url, send_to, expected
+    reviewed,
+    tmp_path,
+    monkeypatch,
+    http,
+    capsys,
+    base_url,
+    env_url,
+    send_to,
+    expected,
+    explicit_send_to,
 ):
     path = tmp_path / "reviewed.json"
     trace = tmp_path / "trace.jsonl"
@@ -604,11 +611,11 @@ def test_cli_custom_base_url_routing_and_consent(
         str(path),
         "--model",
         "custom-model",
-        "--send-to",
-        send_to,
         "--trace",
         str(trace),
     ]
+    if explicit_send_to:
+        args.extend(["--send-to", send_to])
     if base_url is not None:
         args.extend(["--base-url", base_url])
     requests = http(lambda _: httpx.Response(200, json=response()))
@@ -702,42 +709,72 @@ def test_boundary_uses_revalidated_canonical_destination(reviewed, http):
 
 
 @pytest.mark.parametrize("environment_override", [False, True])
+@pytest.mark.parametrize("cli_override", [False, True])
+@pytest.mark.parametrize("command", ["diagnose", "continue"])
 def test_cli_loads_dotenv_with_environment_priority(
-    reviewed, tmp_path, monkeypatch, http, capsys, environment_override
+    reviewed, tmp_path, monkeypatch, http, capsys, environment_override, cli_override, command
 ):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     (tmp_path / ".env").write_text(
-        'OPENAI_API_KEY="file-test-key"\nOPENAI_BASE_URL=https://file.example/v1\n',
+        'OPENAI_API_KEY="file-test-key"\nOPENAI_BASE_URL=https://file.example/v1\n'
+        "OPENAI_MODEL=file-model\n",
         encoding="utf-8",
     )
     key, base = "file-test-key", "https://file.example/v1"
+    model = "file-model"
     if environment_override:
         key, base = KEY, "https://environment.example/v1"
         monkeypatch.setenv("OPENAI_API_KEY", key)
         monkeypatch.setenv("OPENAI_BASE_URL", base)
+        model = "environment-model"
+        monkeypatch.setenv("OPENAI_MODEL", model)
     path = tmp_path / "reviewed.json"
     save_review(path, reviewed)
-    requests = http(lambda _: httpx.Response(200, json=response()))
-    assert (
-        main(
-            [
-                "diagnose",
-                "--reviewed",
-                str(path),
-                "--model",
-                "test-model",
-                "--send-to",
-                base + "/responses",
-            ]
+    args = [command, "--reviewed", str(path)]
+    if command == "continue":
+        from deepdebug.llm.client import ModelResponse, ReplayModelClient
+        from deepdebug.replay import replay_reviewed
+        from deepdebug.sessions import SavedSession, SessionStore
+
+        state = replay_reviewed(
+            reviewed, ReplayModelClient([ModelResponse(content=json.dumps(need_info()))])
         )
-        == 0
-    )
+        store = SessionStore(tmp_path / "sessions")
+        session_id = store.save(
+            SavedSession(saved_at=datetime.now(timezone.utc), state=state, review=reviewed)
+        )
+        args.extend(["--directory", str(store.root), "--session", session_id, "--review-history"])
+    if cli_override:
+        base, model = "https://cli.example/api/v2/", "cli-model"
+        args.extend(["--base-url", base, "--model", model])
+    requests = http(lambda _: httpx.Response(200, json=response()))
+    assert main(args) == 0
     assert len(requests) == 1
-    assert str(requests[0].url) == base + "/responses"
+    endpoint = base.rstrip("/") + "/responses"
+    assert str(requests[0].url) == endpoint
+    assert json.loads(requests[0].content)["model"] == model
     assert requests[0].headers["Authorization"] == f"Bearer {key}"
     output = capsys.readouterr()
+    state = DiagnosisState.model_validate_json(output.out)
+    assert state.cloud_consent.endpoint == endpoint
+    assert state.cloud_consent.model == model
+    assert endpoint in output.err and model in output.err
     assert key not in output.out + output.err
+
+
+@pytest.mark.parametrize("env_model", [None, "", "   "])
+def test_cli_missing_model_fails_before_http(
+    reviewed, tmp_path, monkeypatch, http, capsys, env_model
+):
+    if env_model is not None:
+        monkeypatch.setenv("OPENAI_MODEL", env_model)
+    path, trace = tmp_path / "reviewed.json", tmp_path / "trace.jsonl"
+    save_review(path, reviewed)
+    requests = http(lambda _: pytest.fail("missing model reached HTTP"))
+    assert main(["diagnose", "--reviewed", str(path), "--trace", str(trace)]) == 2
+    assert "OPENAI_MODEL" in capsys.readouterr().err
+    assert not requests and not trace.exists()
 
 
 @pytest.mark.parametrize("max_tokens,expected_code", [(65000, 0), (4999, 2), (0, 2)])
